@@ -4,6 +4,8 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Core.Colorimetry;
 using Core.Colorimetry.Models;
 using Core.Geometry;
@@ -15,12 +17,31 @@ public class ChromaticityPlot : Control
     private const double MaxX = 0.8;
     private const double MaxY = 0.9;
     
+    // Calibrated bounds for cie1931_bg.png
+    private const double BgMinX = -0.009;
+    private const double BgMaxX = 0.771;
+    private const double BgMinY = -0.018;
+    private const double BgMaxY = 0.847;
+    private static readonly Pen WavelengthMarkerPen = new(Brushes.DimGray, 1.2);
+    private static readonly IBrush MarkerTextBrush = Brushes.Black;
+    
     private static readonly Pen GridPen = new(Brushes.Gainsboro, 0.5);
     private static readonly Pen AxisPen = new(Brushes.DarkGray, 1.5);
     private static readonly Pen PurplePen = new(Brushes.Violet, 2.0, DashStyle.Dash);
     
     private readonly List<(double Wavelength, Point2D XY, Pen SegmentPen)> _locus = [];
-
+    private readonly Bitmap _backgroundBitmap;
+    
+    public bool ShowBackground { get; set; } = true;
+    public double BgOpacity { get; set; } = 0.85;
+    
+    public ChromaticityPlot()
+    {
+        var uri = new Uri("avares://App/Assets/cie1931_bg.png");
+        using var stream = AssetLoader.Open(uri);
+        _backgroundBitmap = new Bitmap(stream);
+    }
+    
     public void SetObserver(CieObserver observer)
     {
         _locus.Clear();
@@ -54,14 +75,21 @@ public class ChromaticityPlot : Control
         double availHeight = Math.Max(50, Bounds.Height - marginTop - marginBottom);
         
         double scale = Math.Min(availWidth / MaxX, availHeight / MaxY);
-        var plotArea = new Rect(marginLeft, marginTop, MaxX * scale, MaxY * scale);
+        double plotWidth = MaxX * scale;
+        double plotHeight = MaxY * scale;
 
+        double offsetX = marginLeft + (availWidth - plotWidth) / 2.0;
+        double offsetY = marginTop + (availHeight - plotHeight) / 2.0;
+
+        var plotArea = new Rect(offsetX, offsetY, plotWidth, plotHeight);
+        
         DrawGridAndAxes(context, plotArea);
+        DrawBackgroundImage(context, plotArea);
         DrawSpectralLocus(context, plotArea);
     }
     
     // -
-
+    
     private static void DrawGridAndAxes(DrawingContext context, Rect plotArea)
     {
         var textBrush = Brushes.DimGray;
@@ -96,6 +124,20 @@ public class ChromaticityPlot : Control
         var yTitle = CreateLabel("y", Brushes.DarkGray, 13);
         context.DrawText(yTitle, new Point(plotArea.Left - yTitle.Width / 2, plotArea.Top - yTitle.Height - 4));
     }
+    
+    private void DrawBackgroundImage(DrawingContext context, Rect plotArea)
+    {
+        if (!ShowBackground) return;
+        
+        var topLeft = ToScreen(new Point2D(BgMinX, BgMaxY), plotArea);
+        var bottomRight = ToScreen(new Point2D(BgMaxX, BgMinY), plotArea);
+        var destRect = new Rect(topLeft, bottomRight);
+
+        using (context.PushOpacity(BgOpacity))
+        {
+            context.DrawImage(_backgroundBitmap, destRect);
+        }
+    }
 
     private void DrawSpectralLocus(DrawingContext context, Rect plotArea)
     {
@@ -115,16 +157,30 @@ public class ChromaticityPlot : Control
         context.DrawLine(PurplePen, last, first);
 
         // Wavelength markers
-        var dotPen = new Pen(Brushes.SlateGray);
+        var centerScreen = ToScreen(SrgbColorSpace.Instance.WhitePoint, plotArea);
+        
         foreach ((double wavelength, var xy, _) in _locus)
         {
             if (Math.Abs(wavelength % 20) >= 0.01 || wavelength is < 460 or > 640) continue;
 
             var pt = ToScreen(xy, plotArea);
-            context.DrawEllipse(Brushes.White, dotPen, pt, 2.5, 2.5);
+            context.DrawEllipse(Brushes.White, WavelengthMarkerPen, pt, 2.5, 2.5);
 
-            var wlText = CreateLabel($"{wavelength:0}", Brushes.DimGray, 10);
-            context.DrawText(wlText, pt + new Point(5, -12));
+            var dir = pt - centerScreen;
+            double len = Math.Sqrt(dir.X * dir.X + dir.Y * dir.Y);
+            if (len < 1e-6) continue;
+            
+            var wlText = CreateLabel($"{wavelength:0}", MarkerTextBrush, 10.5);
+            
+            var unit = new Point(dir.X / len, dir.Y / len);
+            var textCenter = pt + unit * 18.0;
+
+            var textOrigin = new Point(
+                textCenter.X - wlText.Width / 2.0,
+                textCenter.Y - wlText.Height / 2.0
+            );
+            
+            context.DrawText(wlText, textOrigin);
         }
     }
 
