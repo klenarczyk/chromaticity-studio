@@ -16,18 +16,20 @@ public abstract class RgbColorSpace
     public abstract CieXyz ToCieXyz(LinearRgb rgb);
     public abstract Rgb EncodeGamma(LinearRgb linear);
     
-    public RgbConversionResult ConvertMaxBrightness(ChromaticityPoint point)
+    public RgbConversionResult ConvertMaxBrightness(ChromaticityPoint chroma)
     {
-        var unitY = (point with { Luminance = 1.0 }).ToCieXyz();
+        var unitY = (chroma with { Luminance = 1.0 }).ToCieXyz();
         var linear = ToLinearRgb(unitY);
 
         bool inGamut = linear.IsInGamut();
         var clamped = linear.ClampAndNormalize();
-        var approxChroma = ToCieXyz(clamped).ToChromaticity();
+        var approxChroma = inGamut
+            ? chroma
+            : ToCieXyz(clamped).ToChromaticity();
 
         return new RgbConversionResult(
             EncodeGamma(clamped), inGamut,
-            new Point2D(approxChroma.X, approxChroma.Y)
+            approxChroma
         );
     }
 }

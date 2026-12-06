@@ -115,10 +115,34 @@
 
             <Grid ColumnDefinitions="*,Auto">
 
-                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                     
                     <TextBlock x:Name="BezierInfoText" Text="Bézier degree: 3"
-                               FontSize="11" Foreground="#444444"/>
+                               FontSize="11" Foreground="#444444"
+                               FontFeatures="tnum" VerticalAlignment="Center" />
+                    
+                    <Border Width="1" Height="14" Background="#DCDCE0" VerticalAlignment="Center"/>
+
+                    <TextBlock x:Name="ChromaticityInfoText" Text="xyY  0.000, 0.000, 0.000"
+                               FontSize="11" Foreground="#444444" 
+                               FontFeatures="tnum" VerticalAlignment="Center" />
+                    
+                    <Border Width="1" Height="14" Background="#DCDCE0" VerticalAlignment="Center" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <Border x:Name="GamutStatusBadge"
+                                CornerRadius="4" Padding="7,2"
+                                BorderThickness="1"
+                                VerticalAlignment="Center">
+                            <TextBlock x:Name="GamutStatusText" Text="In sRGB gamut"
+                                       FontSize="11" FontWeight="Medium" />
+                        </Border>
+                    
+                        <TextBlock x:Name="ApproxInfoText" Text="→ sRGB 0.000, 0.000"
+                                   FontSize="11" Foreground="#666666"
+                                   FontFeatures="tnum" VerticalAlignment="Center"
+                                   IsVisible="False" />
+                    </StackPanel>
                     
                 </StackPanel>
                 

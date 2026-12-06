@@ -37,8 +37,12 @@ public class ChromaticityPlot : Control
     private static readonly Brush GreenVertexBrush = new SolidColorBrush(Colors.LimeGreen);
     private static readonly Brush BlueVertexBrush = new SolidColorBrush(Colors.DodgerBlue);
     
+    private static readonly Pen ApproxConnectorPen = new(Brushes.DimGray, 1, DashStyle.Dash);
+    private static readonly Pen ApproxMarkerBorderPen = new(Brushes.Black);
+    
     private readonly List<(double Wavelength, Point2D XY, Pen SegmentPen)> _locus = [];
     public ChromaticityPoint? CurrentChromaticity { get; set; }
+    public RgbConversionResult? CurrentConversion { get; set; }
     
     private readonly Bitmap _backgroundBitmap;
     public bool ShowBackground { get; set; } = true;
@@ -197,21 +201,21 @@ public class ChromaticityPlot : Control
         if (CurrentChromaticity is not { } pt) return;
 
         var screenPt = ToScreen(new Point2D(pt.X, pt.Y), plotArea);
-        
-        // Marker
+        bool outOfGamut = CurrentConversion is { IsInGamut: false };
+
+        // Connector + approximated sRGB point
+        if (outOfGamut && CurrentConversion is var (color, _, approx))
+        {
+            var approxScreen = ToScreen(new Point2D(approx.X, approx.Y), plotArea);
+            context.DrawLine(ApproxConnectorPen, screenPt, approxScreen);
+            
+            var approxBrush = new SolidColorBrush(Color.FromRgb(color.R, color.G, color.B));
+            context.DrawEllipse(approxBrush, ApproxMarkerBorderPen, approxScreen, 5.0, 5.0);
+        }
+
+        // Actual chromaticity marker
         context.DrawEllipse(Brushes.White, CrosshairPen, screenPt, 5.0, 5.0);
         context.DrawEllipse(Brushes.Black, null, screenPt, 2.0, 2.0);
-        
-        // Label
-        var text = $"x={pt.X:0.000}, y={pt.Y:0.000}, Y={pt.Luminance:0.000}";
-        var label = CreateLabel(text, Brushes.Black);
-
-        var labelPos = screenPt + new Point(14, -label.Height / 2);
-        var bgRect = new Rect(labelPos.X - 4, labelPos.Y - 2, label.Width + 8, label.Height + 4);
-
-        context.FillRectangle(Brushes.White, bgRect);
-        context.DrawRectangle(new Pen(Brushes.Silver), bgRect);
-        context.DrawText(label, labelPos);
     }
 
     private void DrawSrgbGamut(DrawingContext context, Rect plotArea)
