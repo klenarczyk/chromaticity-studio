@@ -6,7 +6,7 @@
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
         x:Class="App.Views.MainWindow"
         Icon="/Assets/logo.ico"
-        Width="1120" Height="740"
+        Width="1200" Height="700"
         MinWidth="850" MinHeight="580"
         WindowStartupLocation="CenterScreen"
         Title="Chromaticity Studio">
@@ -16,43 +16,109 @@
         <x:Double x:Key="SliderHorizontalThumbHeight">13</x:Double>
     </Window.Resources>
     
-    <Panel>
-        
-        <controls:ChromaticityPlot x:Name="ChromaticityPlot" />
+    <Grid RowDefinitions="Auto,*,Auto">
 
-        <Border HorizontalAlignment="Right" VerticalAlignment="Top"
-                Margin="0,14,14,0"
-                Padding="10,6"
-                Background="#EBFFFFFF" BorderBrush="#DCDCE0"
-                BorderThickness="1" CornerRadius="8">
-
-            <StackPanel Spacing="2">
-                <CheckBox x:Name="ShowBgCheck" IsChecked="True"
-                          Content="Background" FontSize="12"
-                          MinHeight="0" Padding="5,0,0,0"
-                          Cursor="Hand"
-                          IsCheckedChanged="ShowBgCheck_OnIsCheckedChanged"/>
-
-                <StackPanel Orientation="Horizontal" Spacing="8"
-                            Margin="0,-4,0,-2" VerticalAlignment="Center"
-                            IsEnabled="{Binding #ShowBgCheck.IsChecked}">
+        <!-- Menu bar -->
+        <Menu Grid.Row="0" Height="24" FontSize="12" Cursor="Hand"
+              BorderThickness="0,0,0,1" BorderBrush="#E5E5EA">
             
-                    <Slider x:Name="OpacitySlider" Value="0.85"
-                            Width="85" MinHeight="0"
+            <MenuItem Header="_File" />
+
+            <MenuItem Header="_Help" />
+            
+        </Menu>
+
+        <!-- Workspace -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="300"/>
+                <ColumnDefinition Width="2"/>
+                <ColumnDefinition Width="*" MinWidth="300"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Spectral editor -->
+            <Grid Grid.Column="0"
+                  RowDefinitions="Auto,*"
+                  Background="White">
+
+                <Grid Grid.Row="0"
+                      ColumnDefinitions="*,Auto"
+                      Height="48"
+                      Margin="14,0">
+
+                    <TextBlock Text="Spectral Distribution"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"/>
+
+                    <Button Grid.Column="1" Content="Reset"
+                            FontSize="11"
+                            Padding="10,4"
                             VerticalAlignment="Center"
-                            Minimum="0" Maximum="1"
-                            IsSnapToTickEnabled="True" TickFrequency="0.05"
-                            Cursor="Hand"
-                            ValueChanged="OpacitySlider_OnValueChanged"/>
+                            Click="ResetSpectrumButton_OnClick"/>
+                </Grid>
 
-                    <TextBlock x:Name="OpacityValueText" Text="85%" 
-                               Width="32" VerticalAlignment="Center"
-                               TextAlignment="Right" FontSize="11.5"
-                               Foreground="#444448" />
-            
+                <controls:SpectrumEditor x:Name="SpectrumEditor" Grid.Row="1" 
+                                         SpectrumChanged="RecalculateChromaticity"/>
+            </Grid>
+
+            <!-- Splitter -->
+            <GridSplitter Grid.Column="1"
+                          Background="#E0E0E4"
+                          ResizeDirection="Columns"
+                          ResizeBehavior="PreviousAndNext"
+                          HorizontalAlignment="Stretch"
+                          VerticalAlignment="Stretch"
+                          Cursor="SizeWestEast"
+                          MinWidth="2" />
+
+            <!-- Chromaticity diagram -->
+            <Grid Grid.Column="2"
+                  RowDefinitions="Auto,*">
+
+                <Grid Grid.Row="0"
+                      ColumnDefinitions="*,Auto"
+                      Height="48"
+                      Margin="14,0">
+
+                    <TextBlock Text="Chromaticity Diagram"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"/>
+
+                    <CheckBox x:Name="ShowBgCheck" Grid.Column="1"
+                              IsChecked="True"
+                              Content="Background"
+                              FontSize="12"
+                              VerticalAlignment="Center"
+                              Cursor="Hand"
+                              IsCheckedChanged="ShowBgCheck_OnIsCheckedChanged"/>
+                </Grid>
+
+                <controls:ChromaticityPlot
+                    x:Name="ChromaticityPlot"
+                    Grid.Row="1"/>
+            </Grid>
+        </Grid>
+
+        <!-- Status bar -->
+        <Border Grid.Row="2"
+                BorderBrush="#E5E5EA"
+                BorderThickness="0,1,0,0"
+                Background="#FAFAFB"
+                Padding="14,8">
+
+            <Grid ColumnDefinitions="*,Auto">
+
+                <StackPanel Orientation="Horizontal" Spacing="16">
+
+                    <TextBlock x:Name="BezierInfoText" Text="Bézier degree: 3"
+                               FontSize="11" Foreground="#55555D"/>
+
                 </StackPanel>
-            </StackPanel>
-
+                
+            </Grid>
         </Border>
-    </Panel>
+
+    </Grid>
 </Window>

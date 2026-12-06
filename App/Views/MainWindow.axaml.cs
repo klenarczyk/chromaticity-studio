@@ -1,36 +1,47 @@
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Core.Colorimetry;
+using Core.Geometry;
 
 namespace App.Views;
 
 public partial class MainWindow : Window
 {
+    private readonly CieObserver _observer;
+    
     public MainWindow()
     {
         InitializeComponent();
 
-        var observer = CieObserver.LoadEmbedded();
-        ChromaticityPlot.SetObserver(observer);
-
-        UpdateBackgroundSettings();
+        _observer = CieObserver.LoadEmbedded();
+        SpectrumEditor.SetObserver(_observer);
+        ChromaticityPlot.SetObserver(_observer);
+        
+        RecalculateChromaticity();
     }
     
-    private void ShowBgCheck_OnIsCheckedChanged(object? sender, RoutedEventArgs e) => 
-        UpdateBackgroundSettings();
+    private void ResetSpectrumButton_OnClick(object? sender, RoutedEventArgs e)
+    {
+        SpectrumEditor.ResetDefault();
+    }
 
-    private void OpacitySlider_OnValueChanged(object? sender, RangeBaseValueChangedEventArgs e) =>
-        UpdateBackgroundSettings();
-    
-    // -
-    
-    private void UpdateBackgroundSettings()
+    private void ShowBgCheck_OnIsCheckedChanged(object? sender, RoutedEventArgs e)
     {
         ChromaticityPlot.ShowBackground = ShowBgCheck.IsChecked == true;
-        ChromaticityPlot.BgOpacity = OpacitySlider.Value;
-        OpacityValueText.Text = $"{OpacitySlider.Value * 100:0}%";
+        ChromaticityPlot.InvalidateVisual();
+    }
+    
+    // -
 
+    private void RecalculateChromaticity()
+    {
+        BezierInfoText.Text = $"Bézier degree: {SpectrumEditor.Degree}";
+
+        double[] intensities = BezierCurve.SampleSpectrum(SpectrumEditor.ControlPoints, _observer.Wavelengths);
+        var xyz = _observer.ComputeXyz(intensities);
+        var chroma = xyz.ToChromaticity();
+
+        ChromaticityPlot.CurrentChromaticity = chroma;
         ChromaticityPlot.InvalidateVisual();
     }
 }

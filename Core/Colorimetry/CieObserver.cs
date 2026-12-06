@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using System.Reflection;
+using Core.Colorimetry.Models;
 using Core.Geometry;
 
 namespace Core.Colorimetry;
@@ -54,5 +55,31 @@ public class CieObserver(double[] wavelengths, double[] xBar, double[] yBar, dou
         }
 
         return locus;
+    }
+    
+    public CieXyz ComputeXyz(IReadOnlyList<double> intensities)
+    {
+        double x = 0, y = 0, z = 0, yNorm = 0;
+        int count = Math.Min(Wavelengths.Length, intensities.Count);
+
+        for (var i = 0; i < count; i++)
+        {
+            double dLambda = i < count - 1 ? Wavelengths[i + 1] - Wavelengths[i] : 1.0;
+            double intensity = Math.Max(0.0, intensities[i]);
+
+            x += intensity * XBar[i] * dLambda;
+            y += intensity * YBar[i] * dLambda;
+            z += intensity * ZBar[i] * dLambda;
+            yNorm += YBar[i] * dLambda;
+        }
+
+        if (yNorm > 1e-12)
+        {
+            x /= yNorm;
+            y /= yNorm;
+            z /= yNorm;
+        }
+
+        return new CieXyz(x, y, z);
     }
 }

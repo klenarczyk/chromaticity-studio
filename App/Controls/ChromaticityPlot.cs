@@ -22,6 +22,8 @@ public class ChromaticityPlot : Control
     private const double BgMaxX = 0.771;
     private const double BgMinY = -0.018;
     private const double BgMaxY = 0.847;
+    
+    private static readonly Pen CrosshairPen = new(Brushes.Black, 1.5);
     private static readonly Pen WavelengthMarkerPen = new(Brushes.DimGray, 1.2);
     private static readonly IBrush MarkerTextBrush = Brushes.Black;
     
@@ -30,10 +32,10 @@ public class ChromaticityPlot : Control
     private static readonly Pen PurplePen = new(Brushes.Violet, 2.0, DashStyle.Dash);
     
     private readonly List<(double Wavelength, Point2D XY, Pen SegmentPen)> _locus = [];
-    private readonly Bitmap _backgroundBitmap;
+    public ChromaticityPoint? CurrentChromaticity { get; set; }
     
+    private readonly Bitmap _backgroundBitmap;
     public bool ShowBackground { get; set; } = true;
-    public double BgOpacity { get; set; } = 0.85;
     
     public ChromaticityPlot()
     {
@@ -53,7 +55,7 @@ public class ChromaticityPlot : Control
             );
             
             var brush = new SolidColorBrush(Color.FromRgb(res.Color.R, res.Color.G, res.Color.B));
-            var pen = new Pen(brush, 2, lineCap: PenLineCap.Round);
+            var pen = new Pen(brush, 2, null, PenLineCap.Round);
             
             _locus.Add((wavelength, xy, pen));
         }
@@ -86,6 +88,7 @@ public class ChromaticityPlot : Control
         DrawGridAndAxes(context, plotArea);
         DrawBackgroundImage(context, plotArea);
         DrawSpectralLocus(context, plotArea);
+        DrawCurrentChromaticity(context, plotArea);
     }
     
     // -
@@ -133,10 +136,7 @@ public class ChromaticityPlot : Control
         var bottomRight = ToScreen(new Point2D(BgMaxX, BgMinY), plotArea);
         var destRect = new Rect(topLeft, bottomRight);
 
-        using (context.PushOpacity(BgOpacity))
-        {
-            context.DrawImage(_backgroundBitmap, destRect);
-        }
+        context.DrawImage(_backgroundBitmap, destRect);
     }
 
     private void DrawSpectralLocus(DrawingContext context, Rect plotArea)
@@ -184,6 +184,28 @@ public class ChromaticityPlot : Control
         }
     }
 
+    private void DrawCurrentChromaticity(DrawingContext context, Rect plotArea)
+    {
+        if (CurrentChromaticity is not { } pt) return;
+
+        var screenPt = ToScreen(new Point2D(pt.X, pt.Y), plotArea);
+        
+        // Marker
+        context.DrawEllipse(Brushes.White, CrosshairPen, screenPt, 5.0, 5.0);
+        context.DrawEllipse(Brushes.Black, null, screenPt, 2.0, 2.0);
+        
+        // Label
+        var text = $"x={pt.X:0.000}, y={pt.Y:0.000}, Y={pt.Luminance:0.000}";
+        var label = CreateLabel(text, Brushes.Black);
+
+        var labelPos = screenPt + new Point(14, -label.Height / 2);
+        var bgRect = new Rect(labelPos.X - 4, labelPos.Y - 2, label.Width + 8, label.Height + 4);
+
+        context.FillRectangle(Brushes.White, bgRect);
+        context.DrawRectangle(new Pen(Brushes.Silver), bgRect);
+        context.DrawText(label, labelPos);
+    }
+    
     private static FormattedText CreateLabel(string text, IBrush brush, double fontSize = 11)
     {
         return new FormattedText(
