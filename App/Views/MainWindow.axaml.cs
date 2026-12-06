@@ -8,13 +8,13 @@ namespace App.Views;
 
 public partial class MainWindow : Window
 {
-    private static readonly IBrush InGamutBg = new SolidColorBrush(Color.Parse("#E8F5E9"));
-    private static readonly IBrush InGamutBorder = new SolidColorBrush(Color.Parse("#A5D6A7"));
-    private static readonly IBrush InGamutFg = new SolidColorBrush(Color.Parse("#2E7D32"));
+    private static readonly IBrush InGamutBg = new SolidColorBrush(Color.Parse("#DFF3E3"));
+    private static readonly IBrush InGamutBorder = new SolidColorBrush(Color.Parse("#BBE2C3"));
+    private static readonly IBrush InGamutFg = new SolidColorBrush(Color.Parse("#1F6B28"));
 
-    private static readonly IBrush OutGamutBg = new SolidColorBrush(Color.Parse("#FFEBEE"));
-    private static readonly IBrush OutGamutBorder = new SolidColorBrush(Color.Parse("#EF9A9A"));
-    private static readonly IBrush OutGamutFg = new SolidColorBrush(Color.Parse("#C62828"));
+    private static readonly IBrush OutGamutBg = new SolidColorBrush(Color.Parse("#FBE2E5"));
+    private static readonly IBrush OutGamutBorder = new SolidColorBrush(Color.Parse("#F2C0C6"));
+    private static readonly IBrush OutGamutFg = new SolidColorBrush(Color.Parse("#A1262D"));
     
     private readonly CieObserver _observer;
     
