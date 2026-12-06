@@ -60,7 +60,6 @@ public partial class MainWindow : Window
 
         ChromaticityPlot.CurrentChromaticity = chroma;
         ChromaticityPlot.CurrentConversion = conversion;
-
         ChromaticityInfoText.Text = $"xyY  {chroma.X:0.000}, {chroma.Y:0.000}, {chroma.Luminance:0.000}";
         
         if (conversion.IsInGamut)

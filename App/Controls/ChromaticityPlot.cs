@@ -23,9 +23,12 @@ public class ChromaticityPlot : Control
     private const double BgMinY = -0.018;
     private const double BgMaxY = 0.847;
     
-    private static readonly Pen CrosshairPen = new(Brushes.Black, 1.5);
-    private static readonly Pen WavelengthMarkerPen = new(Brushes.DimGray, 1.2);
     private static readonly IBrush MarkerTextBrush = Brushes.Black;
+    private static readonly Pen WavelengthMarkerPen = new(Brushes.DimGray, 1.2);
+    
+    private static readonly Pen CrosshairPen = new(Brushes.Black, 1.5);
+    private static readonly Pen ApproxConnectorPen = new(Brushes.DimGray, 1, DashStyle.Dash);
+    private static readonly Pen ApproxBorderPen = new(Brushes.Black);
     
     private static readonly Pen GridPen = new(Brushes.Gainsboro, 0.5);
     private static readonly Pen AxisPen = new(Brushes.DarkGray, 1.5);
@@ -37,14 +40,18 @@ public class ChromaticityPlot : Control
     private static readonly Brush GreenVertexBrush = new SolidColorBrush(Colors.LimeGreen);
     private static readonly Brush BlueVertexBrush = new SolidColorBrush(Colors.DodgerBlue);
     
-    private static readonly Pen ApproxConnectorPen = new(Brushes.DimGray, 1, DashStyle.Dash);
-    private static readonly Pen ApproxMarkerBorderPen = new(Brushes.Black);
+    private static readonly Pen SwatchCardBorderPen = new(Brushes.LightGray);
+    private static readonly IBrush SwatchCardBg = Brushes.White;
+    private static readonly Pen SwatchInnerBorderPen = new(new SolidColorBrush(Color.FromArgb(50, 0, 0, 0)));
+    private static readonly IBrush HexLabelBrush = Brushes.DimGray;
     
     private readonly List<(double Wavelength, Point2D XY, Pen SegmentPen)> _locus = [];
+    
+    private readonly Bitmap _backgroundBitmap;
+    
     public ChromaticityPoint? CurrentChromaticity { get; set; }
     public RgbConversionResult? CurrentConversion { get; set; }
     
-    private readonly Bitmap _backgroundBitmap;
     public bool ShowBackground { get; set; } = true;
     public bool ShowSrgbGamut { get; set; } = true;
     
@@ -101,6 +108,7 @@ public class ChromaticityPlot : Control
         DrawSrgbGamut(context, plotArea);
         DrawSpectralLocus(context, plotArea);
         DrawCurrentChromaticity(context, plotArea);
+        DrawColorSwatch(context, plotArea);
     }
     
     // -
@@ -151,6 +159,26 @@ public class ChromaticityPlot : Control
         context.DrawImage(_backgroundBitmap, destRect);
     }
 
+    private void DrawSrgbGamut(DrawingContext context, Rect plotArea)
+    {
+        if (!ShowSrgbGamut) return;
+
+        var cs = SrgbColorSpace.Instance;
+        var r = ToScreen(cs.RedPrimary, plotArea);
+        var g = ToScreen(cs.GreenPrimary, plotArea);
+        var b = ToScreen(cs.BluePrimary, plotArea);
+
+        // Triangle edges
+        context.DrawLine(GamutTrianglePen, r, g);
+        context.DrawLine(GamutTrianglePen, g, b);
+        context.DrawLine(GamutTrianglePen, b, r);
+
+        // Primary vertices
+        context.DrawEllipse(RedVertexBrush, GamutVertexBorderPen, r, 3.0, 3.0);
+        context.DrawEllipse(GreenVertexBrush, GamutVertexBorderPen, g, 3.0, 3.0);
+        context.DrawEllipse(BlueVertexBrush, GamutVertexBorderPen, b, 3.0, 3.0);
+    }
+    
     private void DrawSpectralLocus(DrawingContext context, Rect plotArea)
     {
         if (_locus.Count < 2) return;
@@ -198,44 +226,70 @@ public class ChromaticityPlot : Control
 
     private void DrawCurrentChromaticity(DrawingContext context, Rect plotArea)
     {
-        if (CurrentChromaticity is not { } pt) return;
+        if (CurrentChromaticity is not { } pt || CurrentConversion is not { } conv) return;
 
         var screenPt = ToScreen(new Point2D(pt.X, pt.Y), plotArea);
-        bool outOfGamut = CurrentConversion is { IsInGamut: false };
+        var colorBrush = new SolidColorBrush(Color.FromRgb(conv.Color.R, conv.Color.G, conv.Color.B));
+        bool outOfGamut = !conv.IsInGamut;
 
         // Connector + approximated sRGB point
-        if (outOfGamut && CurrentConversion is var (color, _, approx))
+        if (outOfGamut)
         {
+            var approx = conv.ApproximatedChromaticity;
             var approxScreen = ToScreen(new Point2D(approx.X, approx.Y), plotArea);
+            
             context.DrawLine(ApproxConnectorPen, screenPt, approxScreen);
             
-            var approxBrush = new SolidColorBrush(Color.FromRgb(color.R, color.G, color.B));
-            context.DrawEllipse(approxBrush, ApproxMarkerBorderPen, approxScreen, 5.0, 5.0);
+            const double d = 4.2;
+            var diamond = new StreamGeometry();
+            using (var ctx = diamond.Open())
+            {
+                ctx.BeginFigure(new Point(approxScreen.X, approxScreen.Y - d));
+                ctx.LineTo(new Point(approxScreen.X + d, approxScreen.Y));
+                ctx.LineTo(new Point(approxScreen.X, approxScreen.Y + d));
+                ctx.LineTo(new Point(approxScreen.X - d, approxScreen.Y));
+                ctx.EndFigure(true);
+            }
+
+            context.DrawGeometry(colorBrush, ApproxBorderPen, diamond);
         }
 
-        // Actual chromaticity marker
-        context.DrawEllipse(Brushes.White, CrosshairPen, screenPt, 5.0, 5.0);
-        context.DrawEllipse(Brushes.Black, null, screenPt, 2.0, 2.0);
+        // Primary chromaticity marker
+        context.DrawEllipse(colorBrush, CrosshairPen, screenPt, 5.0, 5.0);
     }
-
-    private void DrawSrgbGamut(DrawingContext context, Rect plotArea)
+    
+    private void DrawColorSwatch(DrawingContext context, Rect plotArea)
     {
-        if (!ShowSrgbGamut) return;
+        if (CurrentConversion is not { Color: var c }) return;
 
-        var cs = SrgbColorSpace.Instance;
-        var r = ToScreen(cs.RedPrimary, plotArea);
-        var g = ToScreen(cs.GreenPrimary, plotArea);
-        var b = ToScreen(cs.BluePrimary, plotArea);
+        const double cardWidth = 96;
+        const double cardHeight = 62;
+        const double pad = 7;
+        
+        var cardRect = new Rect(
+            plotArea.Right - cardWidth - 12,
+            plotArea.Top + 12,
+            cardWidth, cardHeight
+        );
 
-        // Triangle edges
-        context.DrawLine(GamutTrianglePen, r, g);
-        context.DrawLine(GamutTrianglePen, g, b);
-        context.DrawLine(GamutTrianglePen, b, r);
+        context.DrawRectangle(SwatchCardBg, SwatchCardBorderPen, cardRect, 7, 7);
 
-        // Primary vertices
-        context.DrawEllipse(RedVertexBrush, GamutVertexBorderPen, r, 3.0, 3.0);
-        context.DrawEllipse(GreenVertexBrush, GamutVertexBorderPen, g, 3.0, 3.0);
-        context.DrawEllipse(BlueVertexBrush, GamutVertexBorderPen, b, 3.0, 3.0);
+        // Colored rectangle
+        var swatchRect = new Rect(
+            cardRect.Left + pad,
+            cardRect.Top + pad,
+            cardWidth - pad * 2,
+            32
+        );
+        var swatchBrush = new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B));
+        context.DrawRectangle(swatchBrush, SwatchInnerBorderPen, swatchRect, 4, 4);
+
+        // HEX label
+        var hexStr = $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+        var hexText = CreateLabel(hexStr, HexLabelBrush, 10.0);
+
+        double textY = swatchRect.Bottom + (cardRect.Bottom - swatchRect.Bottom - hexText.Height) / 2.0;
+        context.DrawText(hexText, new Point(cardRect.Center.X - hexText.Width / 2, textY));
     }
     
     private static FormattedText CreateLabel(string text, IBrush brush, double fontSize = 11)
