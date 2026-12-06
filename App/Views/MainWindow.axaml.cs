@@ -25,6 +25,12 @@ public partial class MainWindow : Window
         SpectrumEditor.ResetDefault();
     }
 
+    private void ShowGamutCheck_OnIsCheckedChanged(object? sender, RoutedEventArgs e)
+    {
+        ChromaticityPlot.ShowSrgbGamut = ShowGamutCheck.IsChecked == true;
+        ChromaticityPlot.InvalidateVisual();
+    }
+    
     private void ShowBgCheck_OnIsCheckedChanged(object? sender, RoutedEventArgs e)
     {
         ChromaticityPlot.ShowBackground = ShowBgCheck.IsChecked == true;

@@ -31,11 +31,18 @@ public class ChromaticityPlot : Control
     private static readonly Pen AxisPen = new(Brushes.DarkGray, 1.5);
     private static readonly Pen PurplePen = new(Brushes.Violet, 2.0, DashStyle.Dash);
     
+    private static readonly Pen GamutTrianglePen = new(Brushes.DimGray, 1.0, DashStyle.Dash);
+    private static readonly Pen GamutVertexBorderPen = new(Brushes.White);
+    private static readonly Brush RedVertexBrush = new SolidColorBrush(Colors.Red);
+    private static readonly Brush GreenVertexBrush = new SolidColorBrush(Colors.LimeGreen);
+    private static readonly Brush BlueVertexBrush = new SolidColorBrush(Colors.DodgerBlue);
+    
     private readonly List<(double Wavelength, Point2D XY, Pen SegmentPen)> _locus = [];
     public ChromaticityPoint? CurrentChromaticity { get; set; }
     
     private readonly Bitmap _backgroundBitmap;
     public bool ShowBackground { get; set; } = true;
+    public bool ShowSrgbGamut { get; set; } = true;
     
     public ChromaticityPlot()
     {
@@ -87,6 +94,7 @@ public class ChromaticityPlot : Control
         
         DrawGridAndAxes(context, plotArea);
         DrawBackgroundImage(context, plotArea);
+        DrawSrgbGamut(context, plotArea);
         DrawSpectralLocus(context, plotArea);
         DrawCurrentChromaticity(context, plotArea);
     }
@@ -204,6 +212,26 @@ public class ChromaticityPlot : Control
         context.FillRectangle(Brushes.White, bgRect);
         context.DrawRectangle(new Pen(Brushes.Silver), bgRect);
         context.DrawText(label, labelPos);
+    }
+
+    private void DrawSrgbGamut(DrawingContext context, Rect plotArea)
+    {
+        if (!ShowSrgbGamut) return;
+
+        var cs = SrgbColorSpace.Instance;
+        var r = ToScreen(cs.RedPrimary, plotArea);
+        var g = ToScreen(cs.GreenPrimary, plotArea);
+        var b = ToScreen(cs.BluePrimary, plotArea);
+
+        // Triangle edges
+        context.DrawLine(GamutTrianglePen, r, g);
+        context.DrawLine(GamutTrianglePen, g, b);
+        context.DrawLine(GamutTrianglePen, b, r);
+
+        // Primary vertices
+        context.DrawEllipse(RedVertexBrush, GamutVertexBorderPen, r, 3.0, 3.0);
+        context.DrawEllipse(GreenVertexBrush, GamutVertexBorderPen, g, 3.0, 3.0);
+        context.DrawEllipse(BlueVertexBrush, GamutVertexBorderPen, b, 3.0, 3.0);
     }
     
     private static FormattedText CreateLabel(string text, IBrush brush, double fontSize = 11)

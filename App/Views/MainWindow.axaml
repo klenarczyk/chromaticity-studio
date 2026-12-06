@@ -10,11 +10,31 @@
         MinWidth="850" MinHeight="580"
         WindowStartupLocation="CenterScreen"
         Title="Chromaticity Studio">
-        
-    <Window.Resources>
-        <x:Double x:Key="SliderHorizontalThumbWidth">16</x:Double>
-        <x:Double x:Key="SliderHorizontalThumbHeight">13</x:Double>
-    </Window.Resources>
+
+    <Window.Styles>
+        <Style Selector="Border.StatusBar CheckBox">
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Padding" Value="5,0,0,0"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="#444444"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Border.StatusBar CheckBox /template/ Border#NormalRectangle">
+            <Setter Property="Width" Value="16"/>
+            <Setter Property="Height" Value="16"/>
+            <Setter Property="CornerRadius" Value="2"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.StatusBar CheckBox /template/ Path#CheckGlyph">
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="Height" Value="6"/>
+            <Setter Property="Stretch" Value="Uniform"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+        </Style>
+    </Window.Styles>
     
     <Grid RowDefinitions="Auto,*,Auto">
 
@@ -47,8 +67,7 @@
                       Margin="14,0">
 
                     <TextBlock Text="Spectral Distribution"
-                               FontSize="13"
-                               FontWeight="SemiBold"
+                               FontSize="13" FontWeight="SemiBold"
                                VerticalAlignment="Center"/>
 
                     <Button Grid.Column="1" Content="Reset"
@@ -73,50 +92,48 @@
                           MinWidth="2" />
 
             <!-- Chromaticity diagram -->
-            <Grid Grid.Column="2"
-                  RowDefinitions="Auto,*">
+            <Grid Grid.Column="2" RowDefinitions="Auto,*">
 
-                <Grid Grid.Row="0"
-                      ColumnDefinitions="*,Auto"
-                      Height="48"
-                      Margin="14,0">
+                <Grid Grid.Row="0" Height="48" Margin="14,0">
 
-                    <TextBlock Text="Chromaticity Diagram"
-                               FontSize="13"
-                               FontWeight="SemiBold"
+                    <TextBlock Text="Chromaticity Diagram" 
+                               FontSize="13" FontWeight="SemiBold"
                                VerticalAlignment="Center"/>
-
-                    <CheckBox x:Name="ShowBgCheck" Grid.Column="1"
-                              IsChecked="True"
-                              Content="Background"
-                              FontSize="12"
-                              VerticalAlignment="Center"
-                              Cursor="Hand"
-                              IsCheckedChanged="ShowBgCheck_OnIsCheckedChanged"/>
                 </Grid>
 
-                <controls:ChromaticityPlot
-                    x:Name="ChromaticityPlot"
-                    Grid.Row="1"/>
+                <controls:ChromaticityPlot x:Name="ChromaticityPlot" Grid.Row="1" />
+                
             </Grid>
         </Grid>
 
         <!-- Status bar -->
-        <Border Grid.Row="2"
+        <Border Grid.Row="2" Classes="StatusBar"
                 BorderBrush="#E5E5EA"
                 BorderThickness="0,1,0,0"
                 Background="#FAFAFB"
-                Padding="14,8">
+                Padding="14,6">
 
             <Grid ColumnDefinitions="*,Auto">
 
-                <StackPanel Orientation="Horizontal" Spacing="16">
-
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+                    
                     <TextBlock x:Name="BezierInfoText" Text="Bézier degree: 3"
-                               FontSize="11" Foreground="#55555D"/>
-
+                               FontSize="11" Foreground="#444444"/>
+                    
                 </StackPanel>
                 
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <CheckBox x:Name="ShowGamutCheck" IsChecked="True"
+                              Content="sRGB Gamut"
+                              IsCheckedChanged="ShowGamutCheck_OnIsCheckedChanged"/>
+
+                    <Border Width="1" Height="14" Background="#DCDCE0" VerticalAlignment="Center" />
+
+                    <CheckBox x:Name="ShowBgCheck" IsChecked="True"
+                              Content="Background"
+                              IsCheckedChanged="ShowBgCheck_OnIsCheckedChanged"/>
+                </StackPanel>
+
             </Grid>
         </Border>
 
