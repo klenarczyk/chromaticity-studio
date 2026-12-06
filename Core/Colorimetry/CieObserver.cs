@@ -18,7 +18,9 @@ public class CieObserver(double[] wavelengths, double[] xBar, double[] yBar, dou
         string resourceName = asm.GetManifestResourceNames()
             .First(n => n.EndsWith("cie1931.csv", StringComparison.OrdinalIgnoreCase));
         
-        using var stream = asm.GetManifestResourceStream(resourceName)!;
+        using var stream = asm.GetManifestResourceStream(resourceName)
+            ?? throw new InvalidOperationException($"Could not find embedded resource {resourceName}");
+        
         using var reader = new StreamReader(stream);
 
         var lambdas = new List<double>();
@@ -26,11 +28,13 @@ public class CieObserver(double[] wavelengths, double[] xBar, double[] yBar, dou
         var ys = new List<double>();
         var zs = new List<double>();
 
+        char[] separators = [',', ';', '\t', ' '];
+        
         while (reader.ReadLine() is { } line)
         {
             if (string.IsNullOrWhiteSpace(line) || char.IsLetter(line.TrimStart()[0])) continue;
             
-            string[] parts = line.Split(',', StringSplitOptions.RemoveEmptyEntries);
+            string[] parts = line.Split(separators, StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length != 4) continue;
             
             lambdas.Add(double.Parse(parts[0], CultureInfo.InvariantCulture));

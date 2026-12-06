@@ -39,10 +39,16 @@
     <Grid RowDefinitions="Auto,*,Auto">
 
         <!-- Menu bar -->
-        <Menu Grid.Row="0" Height="24" FontSize="12" Cursor="Hand"
+        <Menu Grid.Row="0" Height="24" FontSize="12"
               BorderThickness="0,0,0,1" BorderBrush="#E5E5EA">
             
-            <MenuItem Header="_File" />
+            <MenuItem Header="_File" Cursor="Hand">
+                <MenuItem Header="_Import Spectrum..."
+                          Click="ImportSpectrumMenuItem_OnClick"/>
+                
+                <MenuItem Header="_Export Spectrum..."
+                          Click="ExportSpectrumMenuItem_OnClick"/>
+            </MenuItem>
             
         </Menu>
 

@@ -1,8 +1,12 @@
+using System;
+using System.IO;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Core.Colorimetry;
 using Core.Geometry;
+using Core.Services;
 
 namespace App.Views;
 
@@ -15,6 +19,11 @@ public partial class MainWindow : Window
     private static readonly IBrush OutGamutBg = new SolidColorBrush(Color.Parse("#FBE2E5"));
     private static readonly IBrush OutGamutBorder = new SolidColorBrush(Color.Parse("#F2C0C6"));
     private static readonly IBrush OutGamutFg = new SolidColorBrush(Color.Parse("#A1262D"));
+    
+    private static readonly FilePickerFileType SpectrumFileType = new("Spectrum Data")
+    {
+        Patterns = ["*.csv", "*.txt"]
+    };
     
     private readonly CieObserver _observer;
     
@@ -44,6 +53,33 @@ public partial class MainWindow : Window
     {
         ChromaticityPlot.ShowBackground = ShowBgCheck.IsChecked == true;
         ChromaticityPlot.InvalidateVisual();
+    }
+    
+    private void ImportSpectrumMenuItem_OnClick(object? sender, RoutedEventArgs e)
+    {
+        throw new NotImplementedException();
+    }
+
+    private async void ExportSpectrumMenuItem_OnClick(object? sender, RoutedEventArgs e)
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Export Spectral Power Distribution",
+            SuggestedFileName = "spectrum.csv",
+            DefaultExtension = "csv",
+            FileTypeChoices = [SpectrumFileType]
+        });
+
+        if (file is null) return;
+
+        double[] intensities = BezierCurve.SampleSpectrum(SpectrumEditor.ControlPoints, _observer.Wavelengths);
+        string csv = SpectrumFileService.SerializeCsv(_observer.Wavelengths, intensities);
+
+        await using var stream = await file.OpenWriteAsync();
+        stream.SetLength(0);
+        
+        await using var writer = new StreamWriter(stream);
+        await writer.WriteAsync(csv);
     }
     
     // -
