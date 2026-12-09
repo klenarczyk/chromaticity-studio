@@ -1,5 +1,5 @@
-using System;
 using System.IO;
+using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -55,9 +55,33 @@ public partial class MainWindow : Window
         ChromaticityPlot.InvalidateVisual();
     }
     
-    private void ImportSpectrumMenuItem_OnClick(object? sender, RoutedEventArgs e)
+    private async void ImportSpectrumMenuItem_OnClick(object? sender, RoutedEventArgs e)
     {
-        throw new NotImplementedException();
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Import Spectral Power Distribution",
+            AllowMultiple = false,
+            FileTypeFilter = [SpectrumFileType]
+        });
+
+        if (files.Count == 0) return;
+
+        await using var stream = await files[0].OpenReadAsync();
+        using var reader = new StreamReader(stream);
+        var content = await reader.ReadToEndAsync();
+
+        var rawSpectrum = SpectrumFileService.ParseSpectrum(content);
+        if (rawSpectrum.Count < 2) return;
+
+        // Clamp reference points to domain [380, 780] nm
+        var clampedSpectrum = rawSpectrum
+            .Where(p => p.X is >= 380.0 and <= 780.0)
+            .ToList();
+
+        if (clampedSpectrum.Count < 2) return;
+
+        var initialControlPoints = SpectrumFileService.SampleInitialControlPoints(clampedSpectrum);
+        SpectrumEditor.LoadReferenceSpectrum(clampedSpectrum, initialControlPoints);
     }
 
     private async void ExportSpectrumMenuItem_OnClick(object? sender, RoutedEventArgs e)
@@ -72,8 +96,8 @@ public partial class MainWindow : Window
 
         if (file is null) return;
 
-        double[] intensities = BezierCurve.SampleSpectrum(SpectrumEditor.ControlPoints, _observer.Wavelengths);
-        string csv = SpectrumFileService.SerializeCsv(_observer.Wavelengths, intensities);
+        var intensities = BezierCurve.SampleSpectrum(SpectrumEditor.ControlPoints, _observer.Wavelengths);
+        var csv = SpectrumFileService.SerializeCsv(_observer.Wavelengths, intensities);
 
         await using var stream = await file.OpenWriteAsync();
         stream.SetLength(0);
@@ -88,12 +112,14 @@ public partial class MainWindow : Window
     {
         BezierInfoText.Text = $"Bézier degree: {SpectrumEditor.Degree}";
 
-        double[] intensities = BezierCurve.SampleSpectrum(SpectrumEditor.ControlPoints, _observer.Wavelengths);
+        var intensities = BezierCurve.SampleSpectrum(SpectrumEditor.ControlPoints, _observer.Wavelengths);
         var xyz = _observer.ComputeXyz(intensities);
         var chroma = xyz.ToChromaticity();
 
         var conversion = SrgbColorSpace.Instance.ConvertMaxBrightness(chroma);
 
+        ReferenceLegend.IsVisible = SpectrumEditor.HasReferenceSpectrum;
+        
         ChromaticityPlot.CurrentChromaticity = chroma;
         ChromaticityPlot.CurrentConversion = conversion;
         ChromaticityInfoText.Text = $"xyY  {chroma.X:0.000}, {chroma.Y:0.000}, {chroma.Luminance:0.000}";

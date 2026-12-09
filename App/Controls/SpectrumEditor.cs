@@ -25,6 +25,8 @@ public class SpectrumEditor : Control
     private static readonly Pen CurvePen = new(Brushes.RoyalBlue, 2.5);
     private static readonly Pen HandleBorderPen = new(Brushes.RoyalBlue, 2.0);
     private static readonly Pen ActiveHandleBorderPen = new(Brushes.LightCoral, 2.5);
+    private static readonly Pen ReferenceCurvePen = new(new SolidColorBrush(Color.FromArgb(115, 110, 115, 130)));
+    private static readonly IBrush ReferenceFillBrush = new SolidColorBrush(Color.FromArgb(24, 110, 115, 130));
 
     private readonly List<Point2D> _controlPoints =
     [
@@ -38,6 +40,9 @@ public class SpectrumEditor : Control
     public IReadOnlyList<Point2D> ControlPoints => _controlPoints;
     public int Degree => Math.Max(1, _controlPoints.Count - 1);
 
+    private List<Point2D> _referenceSpectrum = [];
+    public bool HasReferenceSpectrum => _referenceSpectrum.Count >= 2;
+    
     public event Action? SpectrumChanged;
 
     public void SetObserver(CieObserver observer)
@@ -60,6 +65,8 @@ public class SpectrumEditor : Control
 
     public void ResetDefault()
     {
+        _referenceSpectrum.Clear();
+        
         _controlPoints.Clear();
         _controlPoints.AddRange(
         [
@@ -81,8 +88,7 @@ public class SpectrumEditor : Control
         const double marginBottom = 42;
 
         return new Rect(
-            marginLeft,
-            marginTop,
+            marginLeft, marginTop,
             Math.Max(50, Bounds.Width - marginLeft - marginRight),
             Math.Max(50, Bounds.Height - marginTop - marginBottom)
         );
@@ -96,12 +102,29 @@ public class SpectrumEditor : Control
         var plotArea = GetPlotArea();
         DrawGridAndAxes(context, plotArea);
         DrawWavelengthSpectrumBar(context, plotArea);
+        DrawReferenceSpectrum(context, plotArea);
         DrawControlPolygon(context, plotArea);
         DrawBezierCurve(context, plotArea);
         DrawControlHandles(context, plotArea);
     }
 
     // -
+    
+    public void LoadReferenceSpectrum(IReadOnlyList<Point2D> referencePoints, IReadOnlyList<Point2D> initialControlPoints)
+    {
+        _referenceSpectrum = [.. referencePoints];
+
+        if (initialControlPoints.Count >= 2)
+        {
+            _controlPoints.Clear();
+            _controlPoints.AddRange(initialControlPoints);
+        }
+
+        _draggedIndex = -1;
+        _hoveredIndex = -1;
+        InvalidateVisual();
+        SpectrumChanged?.Invoke();
+    }
     
     private static void DrawGridAndAxes(DrawingContext context, Rect plotArea)
     {
@@ -150,6 +173,35 @@ public class SpectrumEditor : Control
         }
     }
 
+    private void DrawReferenceSpectrum(DrawingContext context, Rect plotArea)
+    {
+        if (_referenceSpectrum.Count < 2) return;
+
+        var areaGeometry = new StreamGeometry();
+        using (var ctx = areaGeometry.Open())
+        {
+            var firstPt = ToScreen(_referenceSpectrum[0], plotArea);
+            ctx.BeginFigure(new Point(firstPt.X, plotArea.Bottom));
+            ctx.LineTo(firstPt);
+
+            for (var i = 1; i < _referenceSpectrum.Count; i++)
+                ctx.LineTo(ToScreen(_referenceSpectrum[i], plotArea));
+
+            var lastPt = ToScreen(_referenceSpectrum[^1], plotArea);
+            ctx.LineTo(new Point(lastPt.X, plotArea.Bottom));
+            ctx.EndFigure(true);
+        }
+
+        context.DrawGeometry(ReferenceFillBrush, null, areaGeometry);
+
+        for (var i = 0; i < _referenceSpectrum.Count - 1; i++)
+        {
+            var p1 = ToScreen(_referenceSpectrum[i], plotArea);
+            var p2 = ToScreen(_referenceSpectrum[i + 1], plotArea);
+            context.DrawLine(ReferenceCurvePen, p1, p2);
+        }
+    }
+    
     private void DrawControlPolygon(DrawingContext context, Rect plotArea)
     {
         for (var i = 0; i < _controlPoints.Count - 1; i++)
@@ -178,7 +230,7 @@ public class SpectrumEditor : Control
         var prev = curveStart;
         for (var i = 1; i <= steps; i++)
         {
-            double t = (double)i / steps;
+            var t = (double)i / steps;
             var curr = ToScreen(BezierCurve.Evaluate(_controlPoints, t), plotArea);
             context.DrawLine(CurvePen, prev, curr);
             prev = curr;
@@ -199,7 +251,7 @@ public class SpectrumEditor : Control
         for (var i = 0; i < _controlPoints.Count; i++)
         {
             var pt = ToScreen(_controlPoints[i], plotArea);
-            bool active = i == _draggedIndex || i == _hoveredIndex;
+            var active = i == _draggedIndex || i == _hoveredIndex;
             const double radius = 4.8;
 
             context.DrawEllipse(
@@ -219,7 +271,7 @@ public class SpectrumEditor : Control
         var plotArea = GetPlotArea();
         var props = e.GetCurrentPoint(this).Properties;
 
-        int hit = FindHandleAt(pos, plotArea);
+        var hit = FindHandleAt(pos, plotArea);
 
         if (props.IsRightButtonPressed)
         {
@@ -250,7 +302,7 @@ public class SpectrumEditor : Control
             if (e.ClickCount == 2 && plotArea.Contains(pos))
             {
                 var dataPt = FromScreen(pos, plotArea);
-                int insertIdx = _controlPoints.FindIndex(p => p.X > dataPt.X);
+                var insertIdx = _controlPoints.FindIndex(p => p.X > dataPt.X);
                 if (insertIdx < 0) insertIdx = _controlPoints.Count;
 
                 _controlPoints.Insert(insertIdx, dataPt);
@@ -274,16 +326,16 @@ public class SpectrumEditor : Control
             var dataPt = FromScreen(pos, plotArea);
             const double minGap = 1.0;
             
-            double minAllowedX = _draggedIndex == 0
+            var minAllowedX = _draggedIndex == 0
                 ? MinLambda
                 : _controlPoints[_draggedIndex - 1].X + minGap;
 
-            double maxAllowedX = _draggedIndex == _controlPoints.Count - 1
+            var maxAllowedX = _draggedIndex == _controlPoints.Count - 1
                 ? MaxLambda
                 : _controlPoints[_draggedIndex + 1].X - minGap;
 
-            double clampedX = Math.Clamp(dataPt.X, minAllowedX, maxAllowedX);
-            double clampedY = Math.Clamp(dataPt.Y, MinIntensity, MaxIntensity);
+            var clampedX = Math.Clamp(dataPt.X, minAllowedX, maxAllowedX);
+            var clampedY = Math.Clamp(dataPt.Y, MinIntensity, MaxIntensity);
             _controlPoints[_draggedIndex] = new Point2D(clampedX, clampedY);
 
             InvalidateVisual();
@@ -291,7 +343,7 @@ public class SpectrumEditor : Control
             return;
         }
 
-        int hovered = FindHandleAt(pos, plotArea);
+        var hovered = FindHandleAt(pos, plotArea);
         if (hovered != _hoveredIndex)
         {
             _hoveredIndex = hovered;
@@ -319,8 +371,8 @@ public class SpectrumEditor : Control
         {
             var p = ToScreen(_controlPoints[i], plotArea);
             
-            double dx = screenPos.X - p.X;
-            double dy = screenPos.Y - p.Y;
+            var dx = screenPos.X - p.X;
+            var dy = screenPos.Y - p.Y;
             
             if (dx * dx + dy * dy <= HitRadius * HitRadius)
                 return i;
@@ -331,16 +383,16 @@ public class SpectrumEditor : Control
     
     private static Point ToScreen(Point2D data, Rect plotArea)
     {
-        double px = plotArea.Left + (data.X - MinLambda) / (MaxLambda - MinLambda) * plotArea.Width;
-        double py = plotArea.Bottom - (data.Y - MinIntensity) / (MaxIntensity - MinIntensity) * plotArea.Height;
+        var px = plotArea.Left + (data.X - MinLambda) / (MaxLambda - MinLambda) * plotArea.Width;
+        var py = plotArea.Bottom - (data.Y - MinIntensity) / (MaxIntensity - MinIntensity) * plotArea.Height;
         
         return new Point(px, py);
     }
 
     private static Point2D FromScreen(Point screen, Rect plotArea)
     {
-        double wl = MinLambda + (screen.X - plotArea.Left) / plotArea.Width * (MaxLambda - MinLambda);
-        double intensity = MinIntensity + (plotArea.Bottom - screen.Y) / plotArea.Height * (MaxIntensity - MinIntensity);
+        var wl = MinLambda + (screen.X - plotArea.Left) / plotArea.Width * (MaxLambda - MinLambda);
+        var intensity = MinIntensity + (plotArea.Bottom - screen.Y) / plotArea.Height * (MaxIntensity - MinIntensity);
         
         return new Point2D(
             Math.Clamp(wl, MinLambda, MaxLambda),

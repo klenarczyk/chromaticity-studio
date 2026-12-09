@@ -98,6 +98,21 @@
                                        HorizontalAlignment="Center"
                                        VerticalAlignment="Center"/>
                         </Border>
+                        
+                        <StackPanel x:Name="ReferenceLegend" IsVisible="False"
+                                    Orientation="Horizontal" Spacing="5"
+                                    Margin="8,0,0,0" VerticalAlignment="Center">
+                            
+                            <Border Width="14" Height="8"
+                                    Background="#186E7382"
+                                    BorderBrush="#736E7382" BorderThickness="0,1.5,0,0"
+                                    VerticalAlignment="Center"/>
+                            
+                            <TextBlock Text="Imported spectrum"
+                                       FontSize="11" Foreground="#666666"
+                                       VerticalAlignment="Center"/>
+                            
+                        </StackPanel>
                     </StackPanel>
 
                     <Button Grid.Column="1" Content="Reset"

@@ -7,7 +7,7 @@ public static class BezierCurve
     /// </summary>
     public static Point2D Evaluate(IReadOnlyList<Point2D> controlPoints, double t)
     {
-        int n = controlPoints.Count;
+        var n = controlPoints.Count;
         if (n == 0) return new Point2D(0, 0);
         if (n == 1) return controlPoints[0];
 
@@ -20,7 +20,7 @@ public static class BezierCurve
             ys[i] = controlPoints[i].Y;
         }
 
-        double oneMinusT = 1.0 - t;
+        var oneMinusT = 1.0 - t;
         for (var r = 1; r < n; r++)
         for (var i = 0; i < n - r; i++)
         {
@@ -42,16 +42,16 @@ public static class BezierCurve
         var samples = new Point2D[sampleCount + 1];
         for (var i = 0; i <= sampleCount; i++)
         {
-            double t = (double)i / sampleCount;
+            var t = (double)i / sampleCount;
             samples[i] = Evaluate(controlPoints, t);
         }
 
         var idx = 0;
         for (var w = 0; w < targetWavelengths.Count; w++)
         {
-            double lambda = targetWavelengths[w];
+            var lambda = targetWavelengths[w];
 
-            if (lambda <= samples[0].X || lambda >= samples[^1].X)
+            if (lambda < samples[0].X || lambda > samples[^1].X)
             {
                 intensities[w] = 0.0;
                 continue;
@@ -62,7 +62,7 @@ public static class BezierCurve
 
             double x0 = samples[idx].X, x1 = samples[idx + 1].X;
             double y0 = samples[idx].Y, y1 = samples[idx + 1].Y;
-            double alpha = (x1 - x0) > 1e-9 ? (lambda - x0) / (x1 - x0) : 0.0;
+            var alpha = (x1 - x0) > 1e-9 ? (lambda - x0) / (x1 - x0) : 0.0;
 
             intensities[w] = Math.Max(0.0, y0 + alpha * (y1 - y0));
         }
